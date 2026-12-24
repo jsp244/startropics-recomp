@@ -1,0 +1,83 @@
+{
+  "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+  "format": 1,
+  "repo": "jsp244/startropics-recomp",
+  "inputs": [
+    {
+      "id": "game",
+      "role": "game",
+      "label": "Your StarTropics (USA) ROM (.nes)",
+      "help": "A dump of your own NES cartridge. Only the USA version works.",
+      "formats": [{ "type": "file", "extensions": ["nes"] }],
+      "dumps": [{ "name": "USA", "size": 524304, "crc32": "5f212b6f" }]
+    }
+  ],
+  "start": {
+    "program": ["startropics.exe", "startropics", "StarTropics.app"],
+    "args": ["{input:game}", "--play"]
+  },
+  "saves": ["{install}/saves"],
+  "config": [
+    {
+      "id": "main",
+      "format": "ini",
+      "file": [{ "path": "{install}/startropics.ini" }]
+    }
+  ],
+  "settings": [
+    {
+      "id": "display",
+      "label": "Display",
+      "choices": [
+        { "label": "Windowed", "set": { "display_mode": "0" } },
+        { "label": "Fullscreen", "set": { "display_mode": "1" } },
+        { "label": "Fullscreen (exclusive)", "set": { "display_mode": "2" } }
+      ],
+      "defaults": { "display_mode": "0" }
+    },
+    {
+      "id": "aspect",
+      "label": "Aspect Ratio",
+      "help": "Widescreen shows more of the map beside the picture on the overworld.",
+      "choices": [
+        { "label": "Square pixels", "set": { "aspect": "0" } },
+        { "label": "4:3 (CRT)", "set": { "aspect": "1" } },
+        { "label": "16:9 (widescreen)", "set": { "aspect": "2" } },
+        { "label": "16:10 (widescreen)", "set": { "aspect": "3" } }
+      ],
+      "defaults": { "aspect": "1" }
+    },
+    {
+      "id": "textures",
+      "label": "Textures",
+      "help": "Remastered recolors and shades the game's own graphics.",
+      "choices": [
+        { "label": "Original", "set": { "textures": "0" } },
+        { "label": "Remastered", "set": { "textures": "1" } }
+      ],
+      "defaults": { "textures": "0" }
+    },
+    {
+      "id": "shader",
+      "label": "Shader",
+      "choices": [
+        { "label": "Off", "set": { "shader": "0" } },
+        { "label": "Scanlines", "set": { "shader": "1" } },
+        { "label": "CRT", "set": { "shader": "2" } },
+        { "label": "CRT (curved)", "set": { "shader": "3" } },
+        { "label": "Glow", "set": { "shader": "4" } }
+      ],
+      "defaults": { "shader": "0" }
+    },
+    {
+      "id": "sprites",
+      "label": "Sprite Limit",
+      "help": "Unlimited stops the flicker when many characters share a line.",
+      "choices": [
+        { "label": "8 per line (original)", "set": { "no_sprite_limit": "0" } },
+        { "label": "Unlimited", "set": { "no_sprite_limit": "1" } }
+      ],
+      "defaults": { "no_sprite_limit": "0" }
+    }
+  ]
+}

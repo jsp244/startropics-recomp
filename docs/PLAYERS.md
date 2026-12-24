@@ -151,7 +151,8 @@ Restart now starts the new version at once (as with Quit, play since the
 game last saved is not kept); otherwise it starts next time. The program's folder
 has to be writable for this; if it is not, download the new version from the release
 page. On Android the tab opens the release page instead: download the APK of your
-edition there and open it, and it installs over the app.
+edition there and open it, and it installs over the app. In a copy installed with
+RecompLauncher the tab only shows the version: the launcher installs new ones.
 
 Files
 -----
@@ -169,7 +170,8 @@ the zip without extracting it), they go to
 %APPDATA%\StarTropicsPort\StarTropics\ instead; the ROM you chose is remembered
 either way. Extract the zip to a normal folder for portable use. The Mac app always
 keeps them in ~/Library/Application Support/StarTropicsPort/StarTropics/ (put
-remaster.pak there, or beside the app).
+remaster.pak there, or beside the app); only a copy installed with RecompLauncher
+keeps them beside the app, in its folder in the launcher's library.
 
 The ROM is verified by its hash before it is accepted: the ROM tab shows the
 SHA-1, MD5 and CRC32 of your file and whether it matches a known StarTropics

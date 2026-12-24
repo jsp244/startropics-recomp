@@ -121,6 +121,8 @@ if [ -n "$ROM" ]; then
     for i in $(seq 1 20); do pgrep -x startropics >/dev/null || break; sleep 1; done
     grep '^rom=' "$SUPPORT/startropics.ini"
     test "$(sed -n 's/^rom=//p' "$SUPPORT/startropics.ini")" = "$ROM" && echo "the dropped ROM was loaded and remembered"
+    echo "== started as RecompLauncher starts it: its files stay beside the app, in the launcher's folder"
+    python3 tests/launcher_test.py dist/startropics-macos.zip "$ROM"
     echo "== nothing was written into the app"
     codesign --verify --deep --strict "$UAPP" && echo "signature still intact"
     rm -rf "$SUPPORT"

@@ -217,6 +217,7 @@ dist: $(if $(filter 1,$(MACOS)),app,$(BUILD)/startropics$(EXE))
 	rm -rf dist/startropics && mkdir -p dist/startropics
 	@if [ "$(MACOS)" = 1 ]; then cp -R "$(MAC_APP_DIR)" dist/startropics/; else cp $(BUILD)/startropics$(EXE) dist/startropics/; fi
 	cp docs/PLAYERS.md dist/startropics/README.txt
+	cp recomplauncher.json dist/startropics/
 	@test -z "$(RCHEEVOS_SRC)" || cp third_party/rcheevos/LICENSE dist/startropics/LICENSE-rcheevos.txt
 	cp third_party/lakesnes/LICENSE dist/startropics/LICENSE-lakesnes.txt
 	@test "$(DECK_EDITION)" != 1 || cp docs/STEAMDECK.md dist/startropics/STEAMDECK.txt

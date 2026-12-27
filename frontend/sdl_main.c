@@ -106,6 +106,7 @@ typedef struct {
     int audio_latency;   /* 0 low, 1 normal, 2 safe */
     int rewind;          /* 1: keep a rewind history; holding the rewind key steps back through it */
     int state_slot;      /* save state slot 1..9 */
+    int touch_controls;  /* the on-screen controls: 1 shown, 0 only the small button that brings them back */
     int ra_hardcore;     /* RetroAchievements hardcore mode: no state loads, no rewind */
     char rom[2048];
 } config_t;
@@ -115,7 +116,7 @@ static config_t cfg = {
     .pad = { -1, -1, -1, -1, -1, -1, -1, -1, SDL_CONTROLLER_BUTTON_RIGHTSHOULDER, INPUT_PAD_RT },
     .window_size = 3, .display_mode = 0, .resolution = 0, .res_w = 0, .res_h = 0, .scaling = 1, .aspect = 1, .filter = 2,
     .shader = 0, .shader_strength = 1, .overscan = 1, .no_sprite_limit = 0, .volume = 100,
-    .lowlat = 1, .runahead = 2, .audio_latency = 1, .rewind = 1, .state_slot = 1, .ra_hardcore = 0, .rom = ""
+    .lowlat = 1, .runahead = 2, .audio_latency = 1, .rewind = 1, .state_slot = 1, .touch_controls = 1, .ra_hardcore = 0, .rom = ""
 };
 
 static const char *const display_modes[] = { "Windowed", "Fullscreen", "Fullscreen (exclusive)" };
@@ -414,6 +415,8 @@ static int list_nes_files(const char *dir, char names[][512], int max) {
 /* ------------------------------------------------------------------ */
 /* configuration file                                                  */
 /* ------------------------------------------------------------------ */
+static int touch_auto;                /* Android's handheld edition: touch_follow_controllers */
+
 static void write_config(void) {
     FILE *f = nes_fopen(ini_path, "w");
     if (!f) return;
@@ -436,6 +439,8 @@ static void write_config(void) {
     fprintf(f, "overscan=%d            ; crop 8 lines at the top and bottom\n", cfg.overscan);
     fprintf(f, "no_sprite_limit=%d     ; 1: draw every sprite on a line instead of 8 (no flicker)\n", cfg.no_sprite_limit);
     fprintf(f, "textures=%d            ; 0 original, 1 remastered (recolored and shaded; remaster.pak next to the game adds hand-made tiles)\n", cfg.textures);
+    if (touchpad_enabled() || touch_auto)
+        fprintf(f, "touch_controls=%d      ; 1: the on-screen controls show; 0: only the small button at the top right that brings them back\n", cfg.touch_controls);
     fprintf(f, "low_latency=%d         ; 1: frame delay, locked to the display (Windows, Android) or timer pacing without vsync (Linux); 0: plain timer (Linux: vsync)\n", cfg.lowlat);
     fprintf(f, "runahead=%d            ; frames of run-ahead (0-3); StarTropics reacts 2 frames after a press\n", cfg.runahead);
     fprintf(f, "audio_latency=%d       ; 0 low (~25 ms), 1 normal (~45 ms), 2 safe (~90 ms)\n", cfg.audio_latency);
@@ -505,6 +510,7 @@ static void load_config(void) {
         else if (!strcmp(key, "rewind_enabled")) cfg.rewind = atoi(val) ? 1 : 0;
         else if (!strcmp(key, "state_slot")) { int v = atoi(val); if (v >= 1 && v <= 9) cfg.state_slot = v; }
         else if (!strcmp(key, "ra_hardcore")) cfg.ra_hardcore = atoi(val) ? 1 : 0;
+        else if (!strcmp(key, "touch_controls")) cfg.touch_controls = atoi(val) ? 1 : 0;
         else if (!strcmp(key, "low_latency")) cfg.lowlat = atoi(val) ? 1 : 0;
         else if (!strcmp(key, "runahead")) { int v = atoi(val); if (v >= 0 && v <= 3) cfg.runahead = v; }
         else if (!strcmp(key, "audio_latency")) { int v = atoi(val); if (v >= 0 && v <= 2) cfg.audio_latency = v; }
@@ -1669,6 +1675,32 @@ static void refresh_update_items(void) {
     snprintf(upd_items[2].info, sizeof upd_items[2].info, "%s", u.text);
 }
 
+/* what the menu says about playing it, by what is there to play with */
+static void refresh_touch_texts(void) {
+    if (touchpad_enabled()) {
+        menu.hint = "Tap to choose.   In game: MENU at the top opens this menu";
+        snprintf(ctl_items[K_TOTAL + 2].info, sizeof ctl_items[K_TOTAL + 2].info, "%s",
+                 "On the screen: d-pad, B, A, Select, Start, and MENU for this menu (Back works too). "
+                 "The small button at the top right switches them off and on. "
+                 "A controller can be used as well: the screen's controls step aside until you touch it again.");
+    } else if (handheld) {
+        menu.hint = "D-pad, A to choose, B back.   In game: LT + RT opens this menu";
+        snprintf(ctl_items[K_TOTAL + 2].info, sizeof ctl_items[K_TOTAL + 2].info, "%s",
+                 "Menu: LT + RT together (also Start + Select, LB or Guide). "
+                 "Fast-forward within 1.5 s after a rewind goes forward again to where it began.");
+    } else menu.hint = "Arrows / Enter / Esc to navigate   Drop a .nes file here to load it";
+}
+
+/* The handheld edition is also the one a store or a launcher puts on a phone, where nothing but the
+   screen is there to play with: it shows the phone edition's controls while no gamepad is
+   connected, and a handheld's own pad keeps them away. */
+static void touch_follow_controllers(void) {
+    int on = !input_has_gamepad();
+    if (!touch_auto || on == touchpad_enabled()) return;
+    touchpad_enable(on);
+    refresh_touch_texts();
+}
+
 static void build_menu(void) {
     ui_item *p = play_items;
     p[0] = (ui_item){ "Start game", UI_ACTION, ACT_PLAY, NULL, NULL, 0, 0, 0, 0, NULL, "", NULL };
@@ -1713,14 +1745,6 @@ static void build_menu(void) {
     ctl_items[K_TOTAL + 2] = (ui_item){ "", UI_INFO, 0, NULL, NULL, 0, 0, 0, 0, NULL,
         "Menu: Start + Select together, Esc, Guide or LB. Fast-forward within 1.5 s after a rewind goes forward again to where it began. "
         KEYS_HELP, NULL };
-    if (touchpad_enabled())
-        snprintf(ctl_items[K_TOTAL + 2].info, sizeof ctl_items[K_TOTAL + 2].info, "%s",
-                 "On the screen: d-pad, B, A, Select, Start, and MENU for this menu (Back works too). "
-                 "A controller can be used as well: the screen's controls step aside until you touch it again.");
-    else if (handheld)
-        snprintf(ctl_items[K_TOTAL + 2].info, sizeof ctl_items[K_TOTAL + 2].info, "%s",
-                 "Menu: LT + RT together (also Start + Select, LB or Guide). "
-                 "Fast-forward within 1.5 s after a rewind goes forward again to where it began.");
     refresh_controls_info();
 
     ui_item *r = ra_items;
@@ -1759,9 +1783,7 @@ static void build_menu(void) {
     menu.tabs = tabs; menu.ntabs = N_TABS;
     menu.title = "STARTROPICS";
     menu.subtitle = "native port";
-    if (touchpad_enabled()) menu.hint = "Tap to choose.   In game: MENU at the top opens this menu";
-    else if (handheld) menu.hint = "D-pad, A to choose, B back.   In game: LT + RT opens this menu";
-    else menu.hint = "Arrows / Enter / Esc to navigate   Drop a .nes file here to load it";
+    refresh_touch_texts();
     menu.hover_tab = menu.hover_item = -1;
     refresh_rom_items();
     refresh_ra_items();
@@ -2363,6 +2385,11 @@ int main(int argc, char **argv) {
     input_init();
     build_res_list(SDL_GetWindowDisplayIndex(window));
     touchpad_enable(touch_flag);
+    touchpad_set_controls(cfg.touch_controls);
+#ifdef __ANDROID__
+    touch_auto = !touch_flag;
+    touch_follow_controllers();
+#endif
     build_menu();
     update_title();
 
@@ -2580,12 +2607,20 @@ int main(int argc, char **argv) {
                 ev.type == SDL_CONTROLLERDEVICEREMOVED || ev.type == SDL_JOYDEVICEREMOVED) {
                 input_handle_event(&ev);
                 refresh_controls_info();
+                touch_follow_controllers();
                 continue;
             }
-            if (touchpad_enabled()) {   /* the phone edition's on-screen controls */
+            if (touchpad_enabled()) {   /* the on-screen controls */
                 int ow, oh;
                 SDL_GetRendererOutputSize(renderer, &ow, &oh);
-                if (touchpad_handle_event(&ev, ow, oh, state == ST_GAME) && state == ST_GAME) { open_menu(); continue; }
+                int t = touchpad_handle_event(&ev, ow, oh, state == ST_GAME);
+                if (t == TOUCHPAD_TOGGLED) {   /* the small button at the top right: kept as a setting */
+                    cfg.touch_controls = touchpad_controls();
+                    write_config();
+                    osd("On-screen controls %s", cfg.touch_controls ? "on" : "off");
+                    continue;
+                }
+                if (t == TOUCHPAD_MENU && state == ST_GAME) { open_menu(); continue; }
             }
             if (state == ST_MENU) {
                 if (ev.type == SDL_KEYDOWN && !menu.capture && ev.key.keysym.sym == SDLK_F11) { toggle_fullscreen(); continue; }
